@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Compiler</title>
+  <style>
+    body { margin: 0; background: #eef2f3; color: #17262b; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 860px; margin: 0 auto; padding: 28px 16px 60px; }
+    h1 { margin: 0 0 4px; color: #0d5c63; }
+    h2 { font-size: 1.1rem; margin: 0 0 12px; color: #0d5c63; }
+    section, form { background: #fff; border: 1px solid #cfdcdf; border-radius: 6px; padding: 18px; margin-top: 18px; }
+    input[type=text] { width: 100%; box-sizing: border-box; padding: 11px; font: 1rem Consolas, monospace; border: 1px solid #8aa5ab; border-radius: 4px; }
+    button { margin-top: 12px; padding: 9px 26px; border: 0; border-radius: 4px; background: #0d5c63; color: #fff; font-size: 1rem; cursor: pointer; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #cfdcdf; padding: 6px 10px; text-align: left; font-family: Consolas, monospace; white-space: nowrap; }
+    th { background: #dcebed; }
+    .alert { padding: 11px 14px; border-radius: 4px; margin: 0; }
+    .good { background: #dff3e3; border-left: 5px solid #24803a; }
+    .bad { background: #fbe3e1; border-left: 5px solid #b42318; }
+    pre { margin: 0; overflow-x: auto; font: 0.95rem/1.6 Consolas, monospace; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Mini Compiler</h1>
+  <p>Enter a declaration such as <code>int total = price + 100;</code> and follow it through each phase.</p>
+
+  <form method="post">
+    <input type="text" name="source" value="{{ source }}" placeholder="int total = price + 100;" autofocus autocomplete="off" aria-label="Source code">
+    <button type="submit">Compile</button>
+    <label><input type="checkbox" name="optimize" {% if optimize %}checked{% endif %}> Optimize (constant folding)</label>
+  </form>
+
+  {% if input_error %}<section><p class="alert bad">{{ input_error }}</p></section>{% endif %}
+
+  {% if compiled %}
+  <section>
+    <h2>Phase 1: Lexical Analysis</h2>
+    {% if lex_error %}<p class="alert bad">{{ lex_error }}</p>{% endif %}
+    {% if tokens %}
+    <div class="scroll"><table>
+      <tr><th>Token type</th><th>Value</th></tr>
+      {% for t in tokens %}<tr><td>{{ t.type }}</td><td>{{ t.value }}</td></tr>{% endfor %}
+    </table></div>
+    {% endif %}
+  </section>
+
+  {% if not lex_error %}
+  <section>
+    <h2>Phase 2: Symbol Table</h2>
+    {% if symbols %}
+    <div class="scroll"><table>
+      <tr><th>ID</th><th>Name</th><th>Type</th></tr>
+      {% for s in symbols %}<tr><td>{{ s.id }}</td><td>{{ s.name }}</td><td>{{ s.type }}</td></tr>{% endfor %}
+    </table></div>
+    {% else %}<p>No declared identifiers.</p>{% endif %}
+  </section>
+
+  <section>
+    <h2>Phase 3: Syntax Analysis (Recursive Descent)</h2>
+    <p class="alert {{ 'good' if ok else 'bad' }}">{{ message }}</p>
+  </section>
+
+  <section>
+    <h2>Phase 4: FIRST and FOLLOW Sets</h2>
+    <div class="scroll"><table>
+      <tr><th>Non-terminal</th><th>FIRST</th><th>FOLLOW</th></tr>
+      {% for r in first_follow %}<tr><td>{{ r.nt }}</td><td>{{ r.first }}</td><td>{{ r.follow }}</td></tr>{% endfor %}
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Phase 5: LL(1) Parsing</h2>
+    <div class="scroll"><table>
+      <tr><th></th>{% for t in terminals %}<th>{{ t }}</th>{% endfor %}</tr>
+      {% for nt, cells in grid %}<tr><th>{{ nt }}</th>{% for c in cells %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}
+    </table></div>
+    {% if ok %}
+      {% for trace in ll1_traces %}
+      <h3>Trace of statement {{ loop.index }}</h3>
+      <div class="scroll"><table>
+        <tr><th>Step</th><th>Stack</th><th>Remaining Input</th><th>Action</th></tr>
+        {% for r in trace %}<tr><td>{{ r.step }}</td><td>{{ r.stack }}</td><td>{{ r.input }}</td><td>{{ r.action }}</td></tr>{% endfor %}
+      </table></div>
+      {% endfor %}
+    {% else %}<p>The trace is skipped because of the syntax error.</p>{% endif %}
+  </section>
+
+  {% if ok %}
+  <section>
+    <h2>Phase 6: Shift-Reduce Parsing</h2>
+    {% for trace in sr_traces %}
+    <h3>Expression {{ loop.index }}</h3>
+    <div class="scroll"><table>
+      <tr><th>Stack</th><th>Input</th><th>Action</th></tr>
+      {% for r in trace %}<tr><td>{{ r.stack }}</td><td>{{ r.input }}</td><td>{{ r.action }}</td></tr>{% endfor %}
+    </table></div>
+    {% endfor %}
+  </section>
+
+  <section>
+    <h2>Phase 7: Three-Address Code</h2>
+    {% if optimized %}<h3>Before optimization</h3>{% endif %}
+    <pre>{{ tac | join('\n') }}</pre>
+    {% if optimized %}<h3>After optimization</h3><pre>{{ optimized | join('\n') }}</pre>{% endif %}
+  </section>
+
+  <section>
+    <h2>Phase 8: Target Code</h2>
+    <pre>{{ target | join('\n') }}</pre>
+  </section>
+  {% endif %}
+  {% endif %}
+  {% endif %}
+</main>
+</body>
+</html>
